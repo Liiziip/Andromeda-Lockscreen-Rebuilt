@@ -10,7 +10,7 @@ Recommend using the following project
 
 https://github.com/HelloWRC/LockScreenSwitcher
 
-## Cautious!!!!
+## Caution!!!!
 After setting it as the default lockscreen app. DO NOT OPEN IT ON THE DESKTOP!!!
 
 
