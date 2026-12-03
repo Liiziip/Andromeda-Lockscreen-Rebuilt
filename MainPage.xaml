@@ -1,0 +1,236 @@
+<Page
+    x:Class="MotionLockscreen.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="#05070C">
+
+    <Grid x:Name="RootGrid">
+        <Grid.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#05070C" Offset="0" />
+                <GradientStop Color="#05070C" Offset="0.68" />
+                <GradientStop Color="#132131" Offset="1" />
+            </LinearGradientBrush>
+        </Grid.Background>
+
+        <!-- Fixed background layer: Surface Duo tattoo scene, drawn in its native
+             2700x1800 design space and scaled to fill the screen. -->
+        <Grid x:Name="BackgroundHost" IsHitTestVisible="False">
+            <!-- Sky: stretched across the whole screen so its bottom edge sits exactly on
+                 the screen bottom (no Viewbox cropping). -->
+            <Image x:Name="SkyImage"
+                   Source="Assets/Scene/sky.png"
+                   Stretch="Fill"
+                   HorizontalAlignment="Stretch"
+                   VerticalAlignment="Stretch" />
+
+            <Viewbox Stretch="UniformToFill">
+                <Canvas Width="2700" Height="1800">
+                    <!-- 178 visible stars, generated at runtime -->
+                    <Canvas x:Name="StarCanvas" Width="2700" Height="1800" />
+                </Canvas>
+            </Viewbox>
+
+            <!-- Moon: positioned in screen pixels so its whole path fits the screen width.
+                 Scaled uniformly, never stretched. -->
+            <Image x:Name="MoonImage"
+                   Source="Assets/Scene/moon.png"
+                   HorizontalAlignment="Left"
+                   VerticalAlignment="Top" />
+
+            <!-- Treeline: uniform scale (never stretched), bottom flush with the screen,
+                 anchored right so any excess width overflows off the left edge. -->
+            <Image x:Name="TreeImage"
+                   Source="Assets/Scene/tree.png"
+                   Stretch="Uniform"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Bottom" />
+        </Grid>
+
+        <!-- Moving layer: status icons, clock and date only. -->
+        <Grid x:Name="Content">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="ContentOffset" />
+            </Grid.RenderTransform>
+
+            <!-- Status icons, top right. Visibility and bitmap are driven by real system state. -->
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Margin="0,18,26,0"
+                        Spacing="14">
+
+                <Image x:Name="SimImage"
+                       Height="20"
+                       Stretch="Uniform"
+                       Visibility="Collapsed" />
+
+                <Image x:Name="NetworkImage"
+                       Height="20"
+                       Stretch="Uniform"
+                       Visibility="Collapsed" />
+
+                <Image x:Name="BatteryImage"
+                       Height="20"
+                       Stretch="Uniform"
+                       Visibility="Collapsed" />
+            </StackPanel>
+
+            <!-- Clock and date, upper right -->
+            <StackPanel x:Name="ClockPanel"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Margin="0,30,40,0">
+
+                <!-- One TextBlock per digit so tens and ones columns always line up.
+                     Fixed cell width keeps the block from jittering as digits change. -->
+                <Grid HorizontalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="TensColumn" Width="118" />
+                        <ColumnDefinition x:Name="OnesColumn" Width="118" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock x:Name="HourTens"
+                               Grid.Row="0" Grid.Column="0"
+                               Text="1"
+                               FontFamily="Segoe UI"
+                               FontSize="205"
+                               FontWeight="SemiBold"
+                               Foreground="#F5F7FA"
+                               TextAlignment="Center" />
+
+                    <TextBlock x:Name="HourOnes"
+                               Grid.Row="0" Grid.Column="1"
+                               Text="8"
+                               FontFamily="Segoe UI"
+                               FontSize="205"
+                               FontWeight="SemiBold"
+                               Foreground="#F5F7FA"
+                               TextAlignment="Center" />
+
+                    <TextBlock x:Name="MinuteTens"
+                               Grid.Row="1" Grid.Column="0"
+                               Text="2"
+                               FontFamily="Segoe UI"
+                               FontSize="205"
+                               FontWeight="SemiBold"
+                               Foreground="#F5F7FA"
+                               TextAlignment="Center"
+                               Margin="0,-70,0,0" />
+
+                    <TextBlock x:Name="MinuteOnes"
+                               Grid.Row="1" Grid.Column="1"
+                               Text="4"
+                               FontFamily="Segoe UI"
+                               FontSize="205"
+                               FontWeight="SemiBold"
+                               Foreground="#F5F7FA"
+                               TextAlignment="Center"
+                               Margin="0,-70,0,0" />
+                </Grid>
+
+                <!-- Date block: left edges aligned between weekday and month -->
+                <StackPanel x:Name="DatePanel" HorizontalAlignment="Left" Margin="10,-10,0,0">
+                    <TextBlock x:Name="WeekdayText"
+                               Text="Tuesday,"
+                               FontFamily="Segoe UI"
+                               FontSize="34"
+                               FontWeight="SemiBold"
+                               Foreground="#F5F7FA"
+                               TextAlignment="Left" />
+                    <TextBlock x:Name="DateText"
+                               Text="December 1"
+                               FontFamily="Segoe UI"
+                               FontSize="34"
+                               FontWeight="SemiBold"
+                               Foreground="#F5F7FA"
+                               TextAlignment="Left"
+                               Margin="0,4,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- Swipe hint. Travels faster than the clock layer so both leave the top of the
+             screen at the same moment. -->
+        <Grid x:Name="HintLayer" IsHitTestVisible="False">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="HintOffset" />
+            </Grid.RenderTransform>
+
+            <StackPanel x:Name="HintPanel"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Bottom">
+                <TextBlock x:Name="HintText"
+                           Text="Swipe up to unlock"
+                           FontFamily="Segoe UI"
+                           FontWeight="Medium"
+                           Foreground="#F2FFFFFF"
+                           HorizontalAlignment="Center" />
+                <Border x:Name="HintBar"
+                        Background="#FFFFFF"
+                        HorizontalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Ink layer. Only the pen draws; touch and mouse fall through to the swipe handler. -->
+        <InkCanvas x:Name="InkSurface"
+                   HorizontalAlignment="Stretch"
+                   VerticalAlignment="Stretch" />
+
+        <!-- Clear-ink button. The template below supplies the border/background glow on
+             hover and press; no code-behind feedback is involved. -->
+        <Button x:Name="ClearInkButton"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                Visibility="Collapsed"
+                Click="OnClearInkClick">
+            <Button.Template>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <Storyboard>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Bg" Storyboard.TargetProperty="Background">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="#33FFFFFF" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Bg" Storyboard.TargetProperty="BorderBrush">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="#B3FFFFFF" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Bg" Storyboard.TargetProperty="Background">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="#4DFFFFFF" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Bg" Storyboard.TargetProperty="BorderBrush">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="#FFFFFFFF" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+
+                        <Border x:Name="Bg"
+                                Background="Transparent"
+                                BorderBrush="Transparent"
+                                BorderThickness="1" />
+
+                        <ContentPresenter HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          Margin="2" />
+                    </Grid>
+                </ControlTemplate>
+            </Button.Template>
+
+            <Image Source="Assets/Status/delete.png" Height="30" />
+        </Button>
+    </Grid>
+</Page>
