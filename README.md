@@ -3,6 +3,17 @@
 A UWP app that replaces the Windows 11 lock screen with a reconstruction of the
 Windows Andromeda (OEMSK) concept lock screen.
 
+## How to switch 
+recommend using the following project
+https://github.com/HelloWRC/LockScreenSwitcher
+
+## Cautious!!!!
+After setting it as the default lockscreen app,DO NOT OPEN IT ON THE DESKTOP!!!
+Otherwise it will start in the background and froze the lockscreen.If you do this,open taskmgr and end its process.
+It is safe to open it on the desktop without setting it as the default lockscreen app.
+
+## If the lockscreen frozes for unknown reason,press Ctrl+Alt+Del to escape. 
+
 ## Features
 
 | Feature | Notes |
@@ -35,7 +46,7 @@ page never renders.
 
 ## Build
 
-Requires **VS2022 MSBuild 17.14+** (`dotnet build` does not work), the **.NET 9 SDK**
+Requires **VS2026 MSBuild 17.14+** (`dotnet build` does not work), the **.NET 9 SDK**
 and the **Windows SDK 10.0.26100**.
 
 ```powershell
