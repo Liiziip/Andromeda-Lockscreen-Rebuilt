@@ -3,16 +3,26 @@
 A UWP app that replaces the Windows 11 lock screen with a reconstruction of the
 Windows Andromeda (OEMSK) concept lock screen.
 
+(Build 26100+)
+
 ## How to switch 
-recommend using the following project
+Recommend using the following project
+
 https://github.com/HelloWRC/LockScreenSwitcher
 
 ## Cautious!!!!
-After setting it as the default lockscreen app,DO NOT OPEN IT ON THE DESKTOP!!!
+After setting it as the default lockscreen app. DO NOT OPEN IT ON THE DESKTOP!!!
+
+
 Otherwise it will start in the background and froze the lockscreen.If you do this,open taskmgr and end its process.
 It is safe to open it on the desktop without setting it as the default lockscreen app.
 
 ## If the lockscreen frozes for unknown reason,press Ctrl+Alt+Del to escape. 
+
+### Desktop
+![](https://github.com/Liiziip/Andromeda-Lockscreen-Rebuilt/blob/main/sample/10.0.26100.2-2026-12-03-13-29-21.png)
+### Lockscreen
+![](https://github.com/Liiziip/Andromeda-Lockscreen-Rebuilt/blob/main/sample/10.0.26100.2-2026-12-03-13-30-03.png)
 
 ## Features
 
