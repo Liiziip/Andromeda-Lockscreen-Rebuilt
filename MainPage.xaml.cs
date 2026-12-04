@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.LockScreen;
 using Windows.Devices.Input;
@@ -48,6 +49,7 @@ namespace MotionLockscreen
         private bool _inkMode;
         private double _hintFactor = 1.5;
         private bool _use24Hour = true;
+        private string _lastBatteryState = string.Empty;
 
         public MainPage()
         {
@@ -84,6 +86,7 @@ namespace MotionLockscreen
             InkSurface.InkPresenter.StrokesCollected += (s, args) => EnsureInkMode();
 
             RootGrid.SizeChanged += (s, args) => UpdateSceneLayout();
+            ClockPanel.SizeChanged += OnClockPanelSizeChanged;
             UpdateSceneLayout();
 
             var coreWindow = Window.Current.CoreWindow;
@@ -185,6 +188,17 @@ namespace MotionLockscreen
         private const double TreeNaturalHeight = 180;
         private const double TreeHeightRatio = 0.26;
 
+        // Font size the clock/date geometry was designed at (see MainPage.xaml).
+        private const double DesignFont = 205.0;
+
+        // Share of the screen height the clock/date stack panel should occupy.
+        private const double ClockPanelHeightRatio = 0.5;
+
+        // Font size used for the one-off measurement of height per unit font.
+        private const double ReferenceFont = 100;
+
+        private double _clockHeightPerFont;
+
         /// <summary>
         /// Keeps the treeline bottom-flush and undistorted.
         /// The scale is the larger of "cover the width" and "reach the target height":
@@ -208,7 +222,80 @@ namespace MotionLockscreen
 
             UpdateHintLayout(screenHeight);
             UpdateHintFactor();
+            UpdateClockLayout(screenHeight);
             UpdateMoon();
+        }
+
+        /// <summary>
+        /// Scales the clock/date stack panel so its total height is half the screen.
+        /// Height is linear in the font size, so the ratio is measured once (see
+        /// OnClockPanelSizeChanged) and cached; afterwards every resize is pure arithmetic.
+        /// Measuring inside this method is unsafe: ActualHeight would still reflect the
+        /// previous font size, and the error feeds back into the next pass.
+        /// </summary>
+        private void UpdateClockLayout(double screenHeight)
+        {
+            if (_clockHeightPerFont <= 0)
+            {
+                // Ask for the reference size; the size-changed handler does the measuring.
+                ApplyClockScale(ReferenceFont);
+                return;
+            }
+
+            double target = screenHeight * ClockPanelHeightRatio / _clockHeightPerFont;
+            if (Math.Abs(target - HourTens.FontSize) < 0.5)
+            {
+                return;
+            }
+
+            ApplyClockScale(target);
+
+            App.Log($"ClockLayout: screen={screenHeight:F0} perUnit={_clockHeightPerFont:F3} "
+                + $"font={target:F1} ratio={(ClockPanel.ActualHeight > 0 ? ClockPanel.ActualHeight / screenHeight : 0):F3}");
+        }
+
+        private void OnClockPanelSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (_clockHeightPerFont > 0 || e.NewSize.Height <= 1)
+            {
+                return;
+            }
+
+            // Only trust a measurement taken at the reference font size.
+            if (Math.Abs(HourTens.FontSize - ReferenceFont) > 0.5)
+            {
+                return;
+            }
+
+            _clockHeightPerFont = e.NewSize.Height / ReferenceFont;
+            UpdateClockLayout(RootGrid.ActualHeight);
+        }
+
+        /// <summary>
+        /// Applies one font size to every part of the clock/date panel, with the cell widths
+        /// and margins derived from the original 205 px design so nothing drifts.
+        /// </summary>
+        private void ApplyClockScale(double font)
+        {
+            HourTens.FontSize = font;
+            HourOnes.FontSize = font;
+            MinuteTens.FontSize = font;
+            MinuteOnes.FontSize = font;
+
+            double s = font / DesignFont;
+
+            TensColumn.Width = new GridLength(118 * s);
+            OnesColumn.Width = new GridLength(118 * s);
+
+            var minuteMargin = new Thickness(0, -70 * s, 0, 0);
+            MinuteTens.Margin = minuteMargin;
+            MinuteOnes.Margin = minuteMargin;
+
+            double dateFont = 34 * s;
+            WeekdayText.FontSize = dateFont;
+            DateText.FontSize = dateFont;
+
+            DatePanel.Margin = new Thickness(10 * s, -10 * s, 0, 0);
         }
 
         /// <summary>
@@ -390,6 +477,22 @@ namespace MotionLockscreen
 
         // ---------- status icons ----------
 
+        /// <summary>Win32 battery state, see GetSystemPowerStatus.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SystemPowerStatus
+        {
+            public byte ACLineStatus;        // 0 offline, 1 online, 255 unknown
+            public byte BatteryFlag;         // bit 3 = charging, bit 7 = no battery
+            public byte BatteryLifePercent;  // 0..100, 255 unknown
+            public byte SystemStatusFlag;    // unused, kept for struct layout
+            public int BatteryLifeTime;
+            public int BatteryFullLifeTime;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetSystemPowerStatus(out SystemPowerStatus status);
+
         private void UpdateStatusIcons()
         {
             UpdateSimIcon();
@@ -464,18 +567,48 @@ namespace MotionLockscreen
             try
             {
                 var report = Battery.AggregateBattery?.GetReport();
+
+                int? full = report?.FullChargeCapacityInMilliwattHours;
+                int? remaining = report?.RemainingCapacityInMilliwattHours;
+
+                int? percent = null;
+                if (full is > 0 && remaining is >= 0)
+                {
+                    percent = (int)Math.Round(remaining.Value * 100.0 / full.Value);
+                }
+
+                // Win32 view of the same information, and a second source for charging.
+                bool acOnline = false;
+                byte batteryFlag = 0;
+                try
+                {
+                    if (GetSystemPowerStatus(out var sps))
+                    {
+                        acOnline = sps.ACLineStatus == 1;
+                        batteryFlag = sps.BatteryFlag;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    App.Log("GetSystemPowerStatus THREW " + ex.GetType().Name + ": " + ex.Message);
+                }
+
+                // Diagnostic first, so the raw values are logged even when the code below
+                // bails out early. Only logged when the state actually changes.
+                string state = report == null
+                    ? "report=null"
+                    : $"status={report.Status} pct={percent} full={full} rem={remaining} "
+                      + $"supply={PowerManager.PowerSupplyStatus} ac={acOnline} battFlag={batteryFlag}";
+                if (state != _lastBatteryState)
+                {
+                    _lastBatteryState = state;
+                    App.Log("Battery: " + state);
+                }
+
                 if (report == null || report.Status == BatteryStatus.NotPresent)
                 {
                     BatteryImage.Visibility = Visibility.Collapsed;
                     return;
-                }
-
-                int? percent = null;
-                int? full = report.FullChargeCapacityInMilliwattHours;
-                int? remaining = report.RemainingCapacityInMilliwattHours;
-                if (full is > 0 && remaining is >= 0)
-                {
-                    percent = (int)Math.Round(remaining.Value * 100.0 / full.Value);
                 }
 
                 if (percent is null)
@@ -486,7 +619,12 @@ namespace MotionLockscreen
 
                 // 0..100 -> 0..10 bucket
                 int level = Math.Clamp((int)Math.Round(percent.Value / 10.0, MidpointRounding.AwayFromZero), 0, 10);
-                bool charging = report.Status == BatteryStatus.Charging;
+
+                // Charging covers the case where the battery is full and therefore reports
+                // Idle even though the device is on mains power.
+                bool charging = report.Status == BatteryStatus.Charging
+                    || (batteryFlag & 0x08) != 0
+                    || (acOnline && report.Status == BatteryStatus.Idle);
 
                 ShowIcon(BatteryImage, charging ? $"batt_charge_{level}.png" : $"batt_{level}.png");
             }
